@@ -6,7 +6,9 @@
 
 **Architecture:** Single Docker container running Next.js 14 App Router (full-stack). Vercel AI SDK v5 abstracts all LLM providers (OpenAI / Anthropic / Google / DeepSeek / OpenAI-compatible). SQLite via Prisma for persistence. SSE per model-track for streaming. Shared-context conversation model: one `ConversationTurn` per user input, fanned out to N `ConversationTrack` × `TrackMessage`.
 
-**Tech Stack:** TypeScript, Next.js 14 App Router, React 18, Prisma + SQLite, Vercel AI SDK v5, TailwindCSS, react-markdown + remark-math + rehype-katex + shiki, bcrypt, Vitest, Playwright, Tavily Search API, pino, Zod, Docker Compose.
+**Tech Stack:** TypeScript, Next.js 14 App Router, React 18, Prisma + SQLite, Vercel AI SDK v4 (`ai@^4`), TailwindCSS, react-markdown + remark-math + rehype-katex + shiki, bcrypt, Vitest, Playwright, Tavily Search API, pino, Zod, Docker Compose.
+
+> **AI SDK version note:** This plan and all code snippets target `ai@^4` and matching `@ai-sdk/openai|anthropic|google|deepseek` v1.x packages. The streamText `fullStream` part shape used in this plan is the v4 shape: `{ type: "text-delta", textDelta: "..." }`. If you upgrade to v5+ later, update the part-handling code accordingly. **Pin major versions in `package.json` when installing.**
 
 **Spec:** `docs/superpowers/specs/2026-04-26-multi-model-compare-design.md`
 
@@ -160,8 +162,9 @@ git commit -m "chore: scaffold Next.js 14 app router project"
 - [ ] **Step 1: Install runtime deps**
 
 ```bash
-pnpm add ai @ai-sdk/openai @ai-sdk/anthropic @ai-sdk/google @ai-sdk/deepseek
-pnpm add @prisma/client zod bcryptjs pino cookie
+# Pin major versions to keep this plan's code snippets accurate.
+pnpm add "ai@^4" "@ai-sdk/openai@^1" "@ai-sdk/anthropic@^1" "@ai-sdk/google@^1" "@ai-sdk/deepseek@^0.2"
+pnpm add @prisma/client zod bcryptjs pino cookie sharp
 pnpm add react-markdown remark-math rehype-katex katex shiki
 pnpm add pdf-parse
 ```
@@ -756,7 +759,7 @@ export async function login(username: string, password: string): Promise<string 
 }
 
 export async function getSessionUser(sessionId: string) {
-  const session = await db.session.findUnique({ where: { id: sessionId }, include: { } });
+  const session = await db.session.findUnique({ where: { id: sessionId } });
   if (!session) return null;
   if (session.expiresAt < new Date()) return null;
   return db.user.findUnique({ where: { id: session.userId } });
@@ -2154,8 +2157,28 @@ git commit -m "feat(chat): minimal end-to-end single-model conversation page"
 
 **Files:** Modify `app/api/chat/[trackId]/stream/route.ts`
 
-- [ ] After the first turn (`turnIdx === 0`) of any track finishes successfully and `Conversation.title === "新会话"`, fire a non-blocking call to a designated cheap model (search user's keys for first available `gpt-4o-mini` / `claude-3-5-haiku` / `deepseek-chat` / `gemini-2.0-flash-exp`; if none, skip silently). Use `generateText` to produce ≤12-char title; update `Conversation.title`.
-- [ ] If no cheap model is available, fall back to the first 12 chars of the user's first message — leave a TODO comment for v2 to surface to user.
+- [ ] **Cheap-model lookup logic (concrete):**
+
+```ts
+// lib/title-gen.ts — pseudocode
+const CHEAP_MODELS = [
+  { providerId: "deepseek", modelName: "deepseek-chat" },
+  { providerId: "openai", modelName: "gpt-4o-mini" },
+  { providerId: "anthropic", modelName: "claude-3-5-haiku-20241022" },
+  { providerId: "google", modelName: "gemini-2.0-flash-exp" },
+];
+async function pickCheapModel(userId: string) {
+  const keys = await db.apiKey.findMany({ where: { userId } });
+  for (const cheap of CHEAP_MODELS) {
+    const k = keys.find((x) => x.providerId === cheap.providerId);
+    if (k) return { apiKey: k, modelName: cheap.modelName };
+  }
+  return null;
+}
+```
+
+- [ ] After the first turn (`turnIdx === 0`) of any track finishes successfully and `Conversation.title === "新会话"`, call `pickCheapModel(userId)`; if found, use AI SDK `generateText` to produce ≤12-char title with prompt: `"用不超过 12 字给这段对话起个简短中文标题：\n\nUSER: {firstUserMessage}\n\nASSISTANT: {firstResponse}\n\n标题："`. Update `Conversation.title`. Fire-and-forget (don't block the SSE response).
+- [ ] If no cheap model is available, fall back to first 12 chars of user's first message. (TODO v2: let user pick a default title-gen key.)
 - [ ] Commit: `feat(title): auto-generate conversation title after first response`
 
 ---
@@ -2172,7 +2195,7 @@ git commit -m "feat(chat): minimal end-to-end single-model conversation page"
 
 - [ ] **Step 1: Failing test (with mock provider)**
 
-(See M11 mock-provider task; if not yet built, write the test against a vi.mock of `streamText` returning sequential controllable streams.)
+(See M12 Task 12.1 for the deterministic mock provider; if not yet built when M5 is implemented, write the test against a `vi.mock` of `streamText` returning sequential controllable streams.)
 
 Test cases:
 - 3 historical turns → 3 sequential calls → 3 `done` TrackMessages
@@ -2223,6 +2246,41 @@ Inside, sequentially loop over historical turns; for each, build messages, call 
 # Milestone 6: Multimodal Upload
 
 **Goal:** Users can attach images and PDFs to a turn; vision-capable models receive them as structured content; non-vision providers fall back to extracted text (PDFs) or get UI-blocked (images).
+
+### Task 6.0: Add `UploadedFile` model
+
+**Files:** Modify `prisma/schema.prisma`
+
+- [ ] **Step 1: Append model**
+
+```prisma
+model UploadedFile {
+  id        String   @id @default(cuid())
+  userId    String
+  filename  String
+  mimeType  String
+  sizeBytes Int
+  path      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+```
+
+Add to `User`: `uploadedFiles UploadedFile[]`
+
+- [ ] **Step 2: Migrate**
+
+```bash
+pnpm prisma:migrate -- --name uploaded_files
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add prisma/
+git commit -m "feat(db): add UploadedFile model"
+```
 
 ### Task 6.1: Upload endpoint + storage
 
@@ -2465,7 +2523,21 @@ docker build -t compare:dev .
 
 **Files:** Create `docker-compose.yml`, `.env.example` (already exists, fill in)
 
-- [ ] Run:
+- [ ] **Step 1: Write docker-compose.yml**
+
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+```
+
+- [ ] **Step 2: Run end-to-end**
 
 ```bash
 docker compose up -d --build
@@ -2475,7 +2547,7 @@ docker compose exec app pnpm tsx scripts/create-admin.ts
 
 Visit `http://localhost:3000/login` — verify works.
 
-- [ ] Commit: `chore(deploy): docker-compose + env example`
+- [ ] **Step 3: Commit:** `chore(deploy): docker-compose + env example`
 
 ### Task 11.5: Backup script
 
