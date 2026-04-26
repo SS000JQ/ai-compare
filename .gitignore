@@ -11,7 +11,7 @@ dist/
 .env.production
 
 # Data
-data/
+data/*
 !data/.gitkeep
 
 # Brainstorm scratch
@@ -28,3 +28,7 @@ data/
 # Misc
 coverage/
 *.tsbuildinfo
+
+# Playwright
+test-results/
+playwright-report/
