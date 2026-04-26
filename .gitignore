@@ -1,0 +1,27 @@
+# Node
+node_modules/
+.next/
+out/
+dist/
+*.log
+
+# Env
+.env
+.env.local
+.env.production
+
+# Data
+data/
+!data/.gitkeep
+
+# Brainstorm scratch
+.superpowers/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+
+# Misc
+coverage/
+*.tsbuildinfo
