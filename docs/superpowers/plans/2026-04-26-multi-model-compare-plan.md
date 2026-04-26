@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a self-hosted multi-model AI comparison web app — Next.js 14 + SQLite + Vercel AI SDK v5 — with parallel streaming to N user-selected models, shared-context multi-turn, history backfill, multimodal upload, KaTeX/Markdown rendering, unified web search tool, and Editorial visual style.
+**Goal:** Build a self-hosted multi-model AI comparison web app — Next.js 14 + SQLite + Vercel AI SDK v4 — with parallel streaming to N user-selected models, shared-context multi-turn, history backfill, multimodal upload, KaTeX/Markdown rendering, unified web search tool, and Editorial visual style.
 
-**Architecture:** Single Docker container running Next.js 14 App Router (full-stack). Vercel AI SDK v5 abstracts all LLM providers (OpenAI / Anthropic / Google / DeepSeek / OpenAI-compatible). SQLite via Prisma for persistence. SSE per model-track for streaming. Shared-context conversation model: one `ConversationTurn` per user input, fanned out to N `ConversationTrack` × `TrackMessage`.
+**Architecture:** Single Docker container running Next.js 14 App Router (full-stack). Vercel AI SDK v4 abstracts all LLM providers (OpenAI / Anthropic / Google / DeepSeek / OpenAI-compatible). SQLite via Prisma for persistence. SSE per model-track for streaming. Shared-context conversation model: one `ConversationTurn` per user input, fanned out to N `ConversationTrack` × `TrackMessage`.
 
 **Tech Stack:** TypeScript, Next.js 14 App Router, React 18, Prisma + SQLite, Vercel AI SDK v4 (`ai@^4`), TailwindCSS, react-markdown + remark-math + rehype-katex + shiki, bcrypt, Vitest, Playwright, Tavily Search API, pino, Zod, Docker Compose.
 
@@ -16,7 +16,7 @@
 
 ## How to Read This Plan
 
-- **Milestones (M0–M11)** group tasks by deliverable. Each milestone ends in a runnable, testable state — a natural commit/ship boundary.
+- **Milestones (M0–M12)** group tasks by deliverable. Each milestone ends in a runnable, testable state — a natural commit/ship boundary.
 - **Tasks** within a milestone are bite-sized. Each task lists exact files, exact code snippets, and exact commands.
 - **TDD discipline**: the bespoke logic (crypto, message builder, provider resolver, backfill, web search tool) is written test-first. Scaffolding and visual styling tasks state acceptance criteria instead of unit tests, with Playwright visual regression covering UI.
 - **Frequent commits**: every task ends with a `git commit`. Small, meaningful, conventional-format messages.
