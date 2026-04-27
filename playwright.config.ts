@@ -2,9 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  outputDir: "./playwright-results",
   timeout: 30_000,
   retries: 0,
-  use: { baseURL: "http://localhost:3000", trace: "on-first-retry" },
+  use: { baseURL: "http://127.0.0.1:3100", trace: "on-first-retry" },
   projects: [
     {
       name: "chromium-desktop",
@@ -20,9 +21,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
-    port: 3000,
-    reuseExistingServer: !process.env.CI,
+    command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
+    port: 3100,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

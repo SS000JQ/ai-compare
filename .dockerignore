@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+coverage
+test-results
+playwright-results
+data/*.db
+data/uploads
+npm-debug.log
+Dockerfile
+docker-compose.yml

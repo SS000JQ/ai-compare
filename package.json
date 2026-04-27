@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/run-next.mjs dev",
+    "build": "node scripts/run-next.mjs build",
+    "start": "node scripts/run-next.mjs start",
     "lint": "next lint",
     "format": "prettier --write \"**/*.{ts,tsx,md,css,json}\"",
     "test": "vitest run",
@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:deploy": "prisma migrate deploy",
+    "create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^1.2.12",
@@ -33,9 +34,12 @@
     "react-dom": "^18",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "sharp": "^0.34.5",
     "shiki": "^4.0.2",
+    "styled-jsx": "5.1.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {

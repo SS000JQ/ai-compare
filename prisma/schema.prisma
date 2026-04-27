@@ -8,10 +8,146 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  passwordHash String
-  displayName  String?
-  isAdmin      Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  id            String              @id @default(cuid())
+  username      String              @unique
+  passwordHash  String
+  displayName   String?
+  isAdmin       Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  sessions      Session[]
+  apiKeys       ApiKey[]
+  conversations Conversation[]
+  uploadedFiles UploadedFile[]
+}
+
+model Invitation {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  createdBy String
+  usedBy    String?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ApiKey {
+  id              String              @id @default(cuid())
+  userId          String
+  providerId      String
+  label           String
+  encryptedKey    String
+  baseUrlOverride String?
+  capabilities    String?
+  logoPath        String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks          ConversationTrack[]
+
+  @@index([userId])
+  @@index([userId, providerId])
+}
+
+model Conversation {
+  id              String              @id @default(cuid())
+  userId          String
+  title           String
+  systemPrompt    String              @default("")
+  enableWebSearch Boolean             @default(false)
+  layoutMode      String              @default("columns")
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns           ConversationTurn[]
+  tracks          ConversationTrack[]
+
+  @@index([userId, updatedAt])
+}
+
+model ConversationTurn {
+  id             String        @id @default(cuid())
+  conversationId String
+  idx            Int
+  content        String
+  attachmentIds  String        @default("[]")
+  createdAt      DateTime      @default(now())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, idx])
+  @@index([conversationId])
+}
+
+model ConversationTrack {
+  id             String         @id @default(cuid())
+  conversationId String
+  providerId     String
+  modelId        String
+  label          String?
+  apiKeyId       String?
+  temperature    Float?
+  maxTokens      Int?
+  topP           Float?
+  colorHue       Int            @default(0)
+  orderIdx       Int            @default(0)
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  conversation   Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  apiKey         ApiKey?        @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  messages       TrackMessage[]
+
+  @@index([conversationId])
+  @@index([conversationId, providerId, modelId])
+}
+
+model TrackMessage {
+  id               String            @id @default(cuid())
+  trackId          String
+  turnIdx          Int
+  role             String
+  status           String            @default("pending")
+  content          String            @default("")
+  errorMessage     String?
+  toolCalls        String?
+  startedAt        DateTime?
+  firstTokenAt     DateTime?
+  finishedAt       DateTime?
+  promptTokens     Int?
+  completionTokens Int?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  track            ConversationTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([trackId, turnIdx, role])
+  @@index([trackId, turnIdx])
+}
+
+model UploadedFile {
+  id          String   @id @default(cuid())
+  userId      String
+  filename    String
+  mimeType    String
+  sizeBytes   Int
+  storagePath String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
