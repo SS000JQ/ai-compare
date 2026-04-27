@@ -36,7 +36,7 @@ describe("streamTrackToCallbacks", () => {
       userId: "u1",
       trackId: "track",
       turnIdx: 1,
-      onDelta: (text) => deltas.push(text),
+      onDelta: (text) => { deltas.push(text); },
     });
 
     expect(content).toBe("Mock response from mock-success");
