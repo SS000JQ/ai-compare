@@ -8,6 +8,7 @@ export default function ChatPage() {
         <a aria-current="page" href="/chat">
           Single chat
         </a>
+        <a href="/conversations">History</a>
         <a href="/settings">Settings</a>
       </nav>
       <section className="content-surface">

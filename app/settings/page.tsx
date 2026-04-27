@@ -60,6 +60,7 @@ export default function SettingsPage() {
       <nav className="side-nav">
         <a href="/compare">Compare</a>
         <a href="/chat">Single chat</a>
+        <a href="/conversations">History</a>
         <a aria-current="page" href="/settings">
           Settings
         </a>
