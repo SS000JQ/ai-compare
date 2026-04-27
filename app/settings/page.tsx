@@ -14,6 +14,7 @@ export default function SettingsPage() {
   const [providers, setProviders] = useState<ProviderCatalogItem[]>([]);
   const [keys, setKeys] = useState<ApiKeyPublic[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   async function load() {
     const [providerResponse, keyResponse] = await Promise.all([fetch("/api/providers"), fetch("/api/keys")]);
@@ -55,6 +56,30 @@ export default function SettingsPage() {
     await load();
   }
 
+  async function onEdit(id: string, formData: FormData) {
+    const body: Record<string, unknown> = {
+      label: formData.get("label"),
+    };
+    const baseUrl = formData.get("baseUrlOverride");
+    body.baseUrlOverride = baseUrl || null;
+    const newKey = formData.get("apiKey");
+    if (newKey) body.apiKey = newKey;
+
+    const response = await fetch(`/api/keys/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = (await response.json()) as { success: boolean; error: string | null };
+    if (!payload.success) {
+      setError(payload.error ?? "Failed");
+      return;
+    }
+    setEditingId(null);
+    setError(null);
+    await load();
+  }
+
   return (
     <main className="app-shell">
       <nav className="side-nav">
@@ -64,6 +89,7 @@ export default function SettingsPage() {
         <a aria-current="page" href="/settings">
           Settings
         </a>
+        <a href="/admin">Admin</a>
       </nav>
       <section className="content-surface">
         <header className="page-header">
@@ -105,10 +131,37 @@ export default function SettingsPage() {
                 <strong>{key.label}</strong>
                 <span>{key.providerId}</span>
                 {key.baseUrlOverride ? <small>{key.baseUrlOverride}</small> : null}
+                {editingId === key.id ? (
+                  <form className="settings-form" action={(formData) => void onEdit(key.id, formData)}>
+                    <label>
+                      Label
+                      <input name="label" defaultValue={key.label} required />
+                    </label>
+                    <label>
+                      Base URL override
+                      <input name="baseUrlOverride" defaultValue={key.baseUrlOverride ?? ""} />
+                    </label>
+                    <label>
+                      New API key
+                      <input name="apiKey" type="password" placeholder="留空则不修改密钥" />
+                    </label>
+                    <div className="conversation-actions">
+                      <button type="submit">Save</button>
+                      <button className="btn-ghost" type="button" onClick={() => setEditingId(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
               </div>
-              <button type="button" onClick={() => void remove(key.id)}>
-                Delete
-              </button>
+              <div className="conversation-actions">
+                <button className="btn-ghost" type="button" onClick={() => setEditingId(key.id)}>
+                  Edit
+                </button>
+                <button type="button" onClick={() => void remove(key.id)}>
+                  Delete
+                </button>
+              </div>
             </article>
           ))}
           {keys.length === 0 ? <p className="empty">No keys saved yet.</p> : null}

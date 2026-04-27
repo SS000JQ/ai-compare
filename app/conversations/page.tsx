@@ -45,6 +45,7 @@ export default function ConversationsPage() {
           History
         </a>
         <a href="/settings">Settings</a>
+        <a href="/admin">Admin</a>
       </nav>
       <section className="content-surface">
         <header className="page-header">

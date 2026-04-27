@@ -60,9 +60,9 @@ function colorHue(index: number): number {
   return (index * 67 + 12) % 360;
 }
 
-function titleFromMessage(message: string): string {
+function deriveTitle(message: string): string {
   const trimmed = message.trim().replace(/\s+/g, " ");
-  return trimmed.length > 48 ? `${trimmed.slice(0, 48)}...` : trimmed || "New conversation";
+  return trimmed.length <= 60 ? trimmed : `${trimmed.slice(0, 57)}…`;
 }
 
 export async function createConversationWithTurn(input: {
@@ -85,7 +85,7 @@ export async function createConversationWithTurn(input: {
           include: { tracks: true },
         })
       : await tx.conversation.create({
-          data: { userId: input.userId, title: titleFromMessage(input.message) },
+          data: { userId: input.userId, title: deriveTitle(input.message) },
           include: { tracks: true },
         });
 

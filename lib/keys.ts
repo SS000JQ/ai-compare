@@ -13,6 +13,14 @@ export const keyInputSchema = z.object({
   capabilities: z.string().max(2000).optional().nullable(),
 });
 
+export const keyUpdateSchema = z.object({
+  providerId: z.string().min(1).max(80).optional(),
+  label: z.string().min(1).max(120).optional(),
+  apiKey: z.string().min(1).max(4096).optional(),
+  baseUrlOverride: z.string().trim().max(500).optional().nullable(),
+  capabilities: z.string().max(2000).optional().nullable(),
+});
+
 export type ApiKeyPublic = {
   id: string;
   providerId: string;
@@ -85,20 +93,22 @@ export async function createApiKey(
 export async function updateApiKey(
   userId: string,
   id: string,
-  input: z.infer<typeof keyInputSchema>,
+  input: z.infer<typeof keyUpdateSchema>,
 ): Promise<ApiKeyPublic> {
   const existing = await db.apiKey.findFirst({ where: { id, userId } });
   if (!existing) throw new Error("API key not found");
-  if (!getProvider(input.providerId)) throw new Error("Unknown provider");
+  const providerId = input.providerId ?? existing.providerId;
+  if (!getProvider(providerId)) throw new Error("Unknown provider");
 
   const key = await db.apiKey.update({
     where: { id: existing.id },
     data: {
-      providerId: input.providerId,
-      label: input.label,
+      providerId,
+      label: input.label ?? existing.label,
       encryptedKey: input.apiKey ? encrypt(input.apiKey) : existing.encryptedKey,
-      baseUrlOverride: normalizeBaseUrl(input.providerId, input.baseUrlOverride),
-      capabilities: input.capabilities ?? null,
+      baseUrlOverride:
+        "baseUrlOverride" in input ? normalizeBaseUrl(providerId, input.baseUrlOverride) : existing.baseUrlOverride,
+      capabilities: "capabilities" in input ? (input.capabilities ?? null) : existing.capabilities,
     },
   });
   return toPublicApiKey(key);

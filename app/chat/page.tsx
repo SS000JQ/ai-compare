@@ -10,6 +10,7 @@ export default function ChatPage() {
         </a>
         <a href="/conversations">History</a>
         <a href="/settings">Settings</a>
+        <a href="/admin">Admin</a>
       </nav>
       <section className="content-surface">
         <header className="page-header">

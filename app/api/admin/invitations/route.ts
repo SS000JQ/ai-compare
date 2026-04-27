@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 
 const createInviteSchema = z.object({
   expiresAt: z.string().datetime().optional(),
+  expiresInDays: z.number().int().positive().max(3650).optional(),
 });
 
 export async function GET() {
@@ -21,7 +22,12 @@ export async function POST(request: Request) {
   try {
     const admin = await requireAdmin();
     const input = createInviteSchema.parse(await request.json().catch(() => ({})));
-    return ok(await createInvitation(admin.id, input.expiresAt ? new Date(input.expiresAt) : undefined), {
+    const expiresAt = input.expiresAt
+      ? new Date(input.expiresAt)
+      : input.expiresInDays
+        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
+        : undefined;
+    return ok(await createInvitation(admin.id, expiresAt), {
       status: 201,
     });
   } catch (error) {
